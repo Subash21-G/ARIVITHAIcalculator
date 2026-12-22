@@ -1,8 +1,6 @@
-# ARIVITHAI Calculator
+# ARIVITHAI Nutrition
 
-Angular 22 project following the development plan in this repository. Phases 1 through 4 include a responsive UI, precise basic arithmetic, GST and discount tools, local history, English and Tamil labels, and theme settings.
-
-Phase 5 adds an installable offline PWA. Open it online once so the browser can cache the app, then it can reload and calculate offline. Android first-launch offline support is a separate phase.
+The Angular 22 homepage calculates nutrition from 13,225 USDA records. See [nutrition setup, migrations and limitations](docs/nutrition.md). The original calculator remains at /basic with GST, discounts, themes and history.
 
 ## Run locally
 

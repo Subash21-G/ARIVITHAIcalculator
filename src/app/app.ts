@@ -1,5 +1,5 @@
 import { Component, HostListener, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { inject } from '@angular/core';
 import { I18nService } from './core/i18n/i18n';
 import { LocalStoreService } from './core/storage/local-store';
@@ -13,6 +13,7 @@ type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{
   templateUrl: './app.html',
 })
 export class App {
+ readonly router=inject(Router);
   readonly i18n=inject(I18nService); readonly store=inject(LocalStoreService);
   private readonly updates=inject(SwUpdate);
   private pendingInstall: InstallEvent | null = null;

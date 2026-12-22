@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test';
+﻿import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
@@ -6,7 +6,7 @@ export default defineConfig({
   workers: 2,
   retries: 0,
   reporter: 'list',
-  use: { baseURL: 'http://127.0.0.1:4201', trace: 'retain-on-failure' },
+  use: { baseURL: 'http://127.0.0.1:4302', trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile-chromium', use: { ...devices['iPhone 13'], browserName: 'chromium' } },
@@ -14,9 +14,10 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
-    command: 'node node_modules/http-server/bin/http-server -a 127.0.0.1 -p 4201 -c-1 dist/arivithai-calculator/browser',
-    url: 'http://127.0.0.1:4201',
-    reuseExistingServer: true,
+    command: 'node server/index.mjs',
+    env: { PORT: '4302' },
+    url: 'http://127.0.0.1:4302',
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });

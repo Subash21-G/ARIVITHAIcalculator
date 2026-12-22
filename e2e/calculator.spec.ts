@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('keyboard arithmetic and local history survive reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/basic');
   await page.keyboard.type('0.1+0.2');
   await page.keyboard.press('Enter');
   await expect(page.locator('.result')).toHaveText('0.3');
@@ -17,7 +17,7 @@ test('keyboard arithmetic and local history survive reload', async ({ page }) =>
 });
 
 test('keypad arithmetic and controlled errors', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/basic');
   for (const key of ['2', '+', '3', '×', '4', 'Equals']) await page.getByRole('button', { name: key, exact: true }).click();
   await expect(page.locator('.result')).toHaveText('14');
   await page.getByRole('button', { name: 'Clear all' }).click();
@@ -26,7 +26,7 @@ test('keypad arithmetic and controlled errors', async ({ page }) => {
 });
 
 test('GST and discount validate and calculate', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/basic');
   await page.getByRole('link', { name: 'GST' }).click();
   await page.getByRole('button', { name: 'Calculate GST' }).click();
   await expect(page.locator('.breakdown .total dd')).toHaveText('₹1180.00');
@@ -43,7 +43,7 @@ test('GST and discount validate and calculate', async ({ page }) => {
 });
 
 test('Tamil, dark theme, and decimal display persist', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/basic');
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByLabel('Language').selectOption('ta');
   await page.getByLabel('தோற்றம்').selectOption('dark');
@@ -59,7 +59,7 @@ test('Tamil, dark theme, and decimal display persist', async ({ page }) => {
 });
 
 test('language change keeps the current calculation', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/basic');
   await page.keyboard.type('7854255-5221');
   await page.keyboard.press('Enter');
   await expect(page.locator('.result')).toHaveText('7849034');
@@ -74,7 +74,7 @@ test('language change keeps the current calculation', async ({ page }) => {
 });
 
 test('language change keeps an unfinished expression', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/basic');
   await page.keyboard.type('1250+');
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByLabel('Language').selectOption('ta');
@@ -86,7 +86,7 @@ test('language change keeps an unfinished expression', async ({ page }) => {
 });
 
 test('GST and discount work survives language changes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/basic');
   await page.getByRole('link', { name: 'GST' }).click();
   await page.getByLabel('Amount', { exact: true }).fill('1180');
   await page.getByLabel('Calculation').selectOption('inclusive');
@@ -109,7 +109,7 @@ test('GST and discount work survives language changes', async ({ page }) => {
 });
 
 test('an existing error changes language with the interface', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/basic');
   await page.keyboard.type('10/0');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toHaveText('Cannot divide by zero');
@@ -121,7 +121,7 @@ test('an existing error changes language with the interface', async ({ page }) =
 
 test('small screen has no horizontal overflow and usable controls', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto('/');
+  await page.goto('/basic');
   const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, viewport: innerWidth }));
   expect(widths.scroll).toBeLessThanOrEqual(widths.viewport);
   const box = await page.getByRole('button', { name: '7', exact: true }).boundingBox();
@@ -132,7 +132,7 @@ test('small screen has no horizontal overflow and usable controls', async ({ pag
 
 test('production service worker supports offline routes', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Offline PWA smoke test runs in Chromium');
-  await page.goto('/');
+  await page.goto('/basic');
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);

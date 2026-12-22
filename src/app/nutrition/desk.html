@@ -1,0 +1,937 @@
+@let p = page(); @let d = data(); @let taMode = store.language() === 'ta';
+<nav aria-label="Nutrition">
+  @for (t of tabs; track t; let i = $index) {
+    <button [class.active]="p === i" (click)="go(i)">{{ taMode ? ta[i] : t }}</button>
+  }
+</nav>
+<div class="mobile-navigation">
+  <label
+    >Section<select aria-label="Mobile section" [ngModel]="p" (ngModelChange)="go($event)">
+      @for (t of tabs; track t; let i = $index) {
+        <option [ngValue]="i">{{ taMode ? ta[i] : t }}</option>
+      }
+    </select></label
+  >
+</div>
+@if (error() || warning()) {
+  <p role="alert">{{ error() }} {{ warning() }}</p>
+}
+@if (cat(); as c) {
+  <div class="heading">
+    <h1>{{ taMode ? ta[p] : tabs[p] }}</h1>
+    <small>● &nbsp; {{ foods().length.toLocaleString() }} foods · Local library</small>
+  </div>
+  @if (note()) {
+    <p role="status">{{ note() }}</p>
+  }
+  @let total = summary();
+  @if (p === 2 || p === 0 || p === 1) {
+    <div class="mobile-panels" aria-label="Mobile views">
+      @for (tab of p === 2 ? dashboardPanels : foodPanels; track tab) {
+        <button
+          [class.active]="(p === 2 ? dashboardPanel() : foodPanel()) === tab"
+          (click)="p === 2 ? dashboardPanel.set(tab) : foodPanel.set(tab)"
+        >
+          {{ tab }}
+        </button>
+      }
+    </div>
+  }
+  <div
+    class="grid"
+    [class.wide]="p > 1"
+    [class.dashboard]="p === 2"
+    [class.food-workspace]="p <= 1"
+  >
+    @if (p === 0 || p === 1) {
+      <aside [class.mobile-hidden]="foodPanel() !== 'Search'">
+        <h2>{{ taMode ? 'உணவைத் தேடு' : 'Find a food' }}</h2>
+        <input
+          type="search"
+          [formControl]="query"
+          aria-label="Search foods"
+          placeholder="Search rice, arisi, சாதம்…"
+          (input)="limit.set(12)"
+        />
+        <div class="row">
+          <button (click)="tamilNadu()">Tamil Nadu foods</button
+          ><button (click)="chooseCountry('')">Full food database</button>
+        </div>
+        <label
+          >Country cuisine<select [ngModel]="country()" (ngModelChange)="chooseCountry($event)">
+            <option value="">All foods</option>
+            @for (x of countries; track x) {
+              <option>{{ x }}</option>
+            }
+          </select></label
+        >
+        @if (country()) {
+          @if (regions().length) {
+            <label
+              >State / region<select [ngModel]="region()" (ngModelChange)="chooseRegion($event)">
+                <option value="">All regions</option>
+                @for (x of regions(); track x) {
+                  <option>{{ x }}</option>
+                }
+              </select></label
+            >
+          }
+          @if (districts().length) {
+            <label
+              >District<select
+                [ngModel]="district()"
+                (ngModelChange)="district.set($event); dishType.set(''); limit.set(12)"
+              >
+                <option value="">All districts</option>
+                @for (x of districts(); track x) {
+                  <option>{{ x }}</option>
+                }
+              </select></label
+            >
+          }
+          <label
+            >Dish type<select [(ngModel)]="dishType" (ngModelChange)="limit.set(12)">
+              <option value="">All types</option>
+              @for (x of dishTypes(); track x) {
+                <option>{{ x }}</option>
+              }
+            </select></label
+          >
+          <p>{{ selectedRegion().length }} dishes · Culinary regions and shared traditions</p>
+          <div class="list">
+            @for (dish of selectedRegion().slice(0, limit()); track dish) {
+              <button class="hit" (click)="openDish(dish)">
+                <b>{{ dish.name }}</b
+                ><small>{{ dish.aliases }}</small
+                ><small
+                  >{{ dish.district || dish.region || dish.country }} ·
+                  {{
+                    dish.record ? 'USDA reference available' : 'Build recipe for nutrition'
+                  }}</small
+                >
+              </button>
+            } @empty {
+              <p>No regional matches.</p>
+            }
+            @if (selectedRegion().length > limit()) {
+              <button (click)="limit.update(more)">Show more</button>
+            }
+          </div>
+          <small
+            >Regional associations are approximate. USDA reference dishes may differ from local
+            recipes.</small
+          >
+        } @else {
+          <div class="pair">
+            <select aria-label="Category" [(ngModel)]="category">
+              <option value="">All categories</option>
+              @for (x of categories(); track x) {
+                <option>{{ x }}</option>
+              }
+            </select>
+            <select aria-label="Preparation filter" [(ngModel)]="state">
+              <option value="">All states</option>
+              @for (x of states(); track x) {
+                <option>{{ x }}</option>
+              }
+            </select>
+          </div>
+          <div class="row">
+            @for (x of ['All', 'Recent', 'Frequent', 'Favorites']; track x) {
+              <button class="chip" [class.active]="filter() === x" (click)="filter.set(x)">
+                {{ x }}
+              </button>
+            }
+          </div>
+          <div class="list">
+            @for (f of results().slice(0, limit()); track f.id) {
+              <button class="hit" [class.chosen]="draft()?.food?.id === f.id" (click)="openFood(f)">
+                <b>{{ label(f) }}</b
+                ><small
+                  >{{ fmt(f.n[1008]) }} kcal / 100 g · {{ f.source ? 'My label' : 'USDA' }}</small
+                >
+              </button>
+            } @empty {
+              <p>No matches. Try another filter or add a label in Food database.</p>
+            }
+            @if (results().length > limit()) {
+              <button (click)="limit.update(more)">Show more</button>
+            }
+          </div>
+        }
+      </aside>
+      <div class="stack">
+        @if (draft(); as e) {
+          <section [class.mobile-hidden]="foodPanel() !== 'Quantity'">
+            <div class="between">
+              <span class="eyebrow">{{
+                editing() < 0 ? 'Selected food' : 'Editing item ' + (editing() + 1)
+              }}</span
+              ><button aria-label="Toggle favorite" (click)="favorite(e.food)">
+                {{ d.favorites.includes(e.food.id) ? '★' : '☆' }}
+              </button>
+            </div>
+            <h2>{{ label(e.food) }}</h2>
+            @if (!e.food.source) {
+              <a [href]="source(e.food)" target="_blank" rel="noopener noreferrer"
+                >USDA {{ e.food.survey ? 'FNDDS' : 'SR Legacy' }} · {{ e.food.id }} ↗</a
+              >
+            } @else {
+              <small>{{ e.food.source }}</small>
+            }
+            <label
+              >Preparation & variety<select [ngModel]="e.food.id" (ngModelChange)="choose($event)">
+                @for (f of variants(); track f.id) {
+                  <option [value]="f.id">{{ f.name }} · {{ f.state }}</option>
+                }
+              </select></label
+            >
+            <div class="pair">
+              <label
+                >{{ taMode ? 'அளவு' : 'Quantity'
+                }}<input
+                  type="number"
+                  min="0"
+                  step="any"
+                  [ngModel]="e.q"
+                  (ngModelChange)="change({ q: $event })"
+              /></label>
+              <label
+                >Unit<select [ngModel]="e.unit" (ngModelChange)="change({ unit: $event })">
+                  @for (u of units(); track u) {
+                    <option>{{ u }}</option>
+                  }
+                </select></label
+              >
+            </div>
+            <details>
+              <summary>Peels, bones & purchase price</summary>
+              <label
+                >Edible share (%) · use 100 for net weight<input
+                  type="number"
+                  min="1"
+                  max="100"
+                  [ngModel]="e.edible"
+                  (ngModelChange)="change({ edible: $event })"
+              /></label>
+              <div class="pair">
+                <label
+                  >Price ({{ d.currency }})<input
+                    type="number"
+                    min="0"
+                    [ngModel]="e.price"
+                    (ngModelChange)="change({ price: $event })" /></label
+                ><label
+                  >Purchased g<input
+                    type="number"
+                    min="0"
+                    [ngModel]="e.pack"
+                    (ngModelChange)="change({ pack: $event })"
+                /></label>
+              </div>
+              @if (valid(e.price) && valid(e.pack)) {
+                <p>
+                  {{ fmt(e.price / e.pack) }} / g · {{ fmt((e.price / e.pack) * 100) }} / 100 g
+                  purchased
+                </p>
+              }
+            </details>
+            @if (valid(weight())) {
+              <p class="weight">
+                {{ fmt(weight()) }} g edible &nbsp; · &nbsp; {{ fmt(single(e).n[1008]) }} kcal
+              </p>
+            } @else {
+              <p role="alert">Enter a positive quantity and an edible share up to 100%.</p>
+            }
+            <small>Missing unit? Weigh the portion in grams.</small>
+            <button class="cta" [disabled]="!valid(weight())" (click)="add()">
+              {{
+                editing() >= 0
+                  ? 'Update item'
+                  : p === 1
+                    ? '+ Add ingredient'
+                    : taMode
+                      ? 'உணவில் சேர்'
+                      : '+ Add to meal'
+              }}
+            </button>
+            @if (editing() >= 0) {
+              <button (click)="editing.set(-1)">Cancel edit</button>
+            }
+          </section>
+        }
+        <section [class.mobile-hidden]="foodPanel() !== 'Meal'">
+          <div class="between">
+            <h2>{{ p === 1 ? 'Ingredients' : 'Your meal' }} · {{ items().length }}</h2>
+            <button (click)="clear()">Reset</button>
+          </div>
+          @for (x of items(); track $index; let i = $index) {
+            @let line = single(x);
+            <div class="entry">
+              <b>{{ label(x.food) }}</b
+              ><small
+                >{{ x.q }} {{ x.unit }} · {{ fmt(grams(x)) }} g edible ·
+                {{ fmt(line.n[1008]) }} kcal · P {{ fmt(line.n[1003]) }} g · C
+                {{ fmt(line.n[1005]) }} g · F {{ fmt(line.n[1004]) }} g</small
+              >
+              <div class="row">
+                <button (click)="edit(i)">Edit</button
+                ><button (click)="duplicate(i)">Duplicate</button
+                ><button (click)="remove(i)">Remove</button>
+              </div>
+            </div>
+          } @empty {
+            <p>Add a food to start your {{ p === 1 ? 'recipe' : 'meal' }}.</p>
+          }
+          <label
+            >{{ p === 1 ? 'Recipe' : 'Meal' }} name<input
+              [(ngModel)]="mealName"
+              maxlength="90"
+              placeholder="e.g. Sunday lunch"
+          /></label>
+          @if (p === 1) {
+            <div class="pair">
+              <label>Cooked weight (g)<input type="number" [(ngModel)]="yieldG" /></label
+              ><label>Servings<input type="number" min="1" [(ngModel)]="servings" /></label>
+            </div>
+            <label
+              >Show nutrition for<select [(ngModel)]="basis">
+                @for (
+                  x of ['Whole recipe', 'Per 100 g', 'Per serving', 'Custom portion'];
+                  track x
+                ) {
+                  <option>{{ x }}</option>
+                }
+              </select></label
+            >
+            @if (basis() === 'Custom portion') {
+              <label>Portion (g)<input type="number" [(ngModel)]="size" /></label>
+            }
+            <p>Ingredient-based estimate. Cooking losses and water changes are not measured.</p>
+            @if (!valid(factor())) {
+              <p>Check yield, servings and portion size.</p>
+            }
+          }
+          <button
+            class="cta"
+            [disabled]="
+              !items().length ||
+              editing() >= 0 ||
+              (p === 1 &&
+                (!valid(yieldG()) || !valid(servings()) || servings() < 1 || !mealName.trim()))
+            "
+            (click)="saveMeal()"
+          >
+            {{ p === 1 ? 'Save recipe' : 'Save meal' }}
+          </button>
+          @if (p === 0 && items().length) {
+            <button (click)="go(3)">Log this meal →</button>
+          }
+        </section>
+        <section [class.mobile-hidden]="foodPanel() !== 'Saved'">
+          <h2>Saved meals & recipes</h2>
+          @for (m of d.saved; track m) {
+            <div class="between">
+              <button (click)="load(m)">{{ m.name }} · {{ m.yieldG ? 'Recipe' : 'Meal' }}</button
+              ><button (click)="discard(m, 'saved')">Delete</button>
+            </div>
+          } @empty {
+            <small>Saved on this device.</small>
+          }
+        </section>
+      </div>
+    }
+    @if (p === 2) {
+      <section class="dash-toolbar">
+        <div>
+          <h2>Daily health overview</h2>
+          <small>{{ date() }} · {{ logs().length }} meals recorded</small>
+        </div>
+        <div class="row">
+          <button (click)="shiftDay(-1)" aria-label="Previous day">‹</button
+          ><input
+            type="date"
+            aria-label="Tracking date"
+            [ngModel]="date()"
+            (ngModelChange)="selectDay($event)"
+            [max]="today()"
+          /><button (click)="shiftDay(1)" [disabled]="date() >= today()" aria-label="Next day">
+            ›</button
+          ><button (click)="selectDay(today())">Today</button
+          ><button class="active" (click)="go(0)">+ Add food</button>
+        </div>
+      </section>
+      <div class="dash-metrics" [class.mobile-hidden]="dashboardPanel() !== 'Overview'">
+        <section class="metric energy">
+          <small>Calories consumed</small
+          ><strong
+            >{{ fmt(total.n[1008]) }}{{ total.partial('1008') && total.n[1008] != null ? '*' : '' }}
+            <span>kcal</span></strong
+          ><progress
+            aria-label="Calorie goal"
+            [value]="total.n[1008] || 0"
+            [max]="d.target"
+          ></progress
+          ><small>Goal {{ fmt(d.target) }} kcal</small>
+          @if (total.n[1008] != null && !total.partial('1008')) {
+            <small
+              >{{ fmt(abs(d.target - total.n[1008])) }} kcal
+              {{ d.target >= total.n[1008] ? 'remaining' : 'above goal' }}</small
+            >
+          }
+        </section>
+        <section class="metric blue">
+          <small>Water intake</small
+          ><strong>{{ fmt((d.water[date()] || 0) / 1000) }} <span>L</span></strong
+          ><progress
+            aria-label="Hydration progress"
+            [value]="d.water[date()] || 0"
+            [max]="d.waterGoal"
+          ></progress
+          ><small>Goal {{ fmt(d.waterGoal / 1000) }} L</small>
+        </section>
+        <section class="metric amber">
+          <small>Daily steps</small><strong>{{ fmt(d.steps[date()]) }}</strong
+          ><small>Recorded activity</small>
+        </section>
+        <section class="metric rose">
+          <small>Heart rate</small><strong>{{ fmt(d.pulse[date()]) }} <span>bpm</span></strong
+          ><small>Last saved reading</small>
+        </section>
+      </div>
+      <section class="dash-nutrients" [class.mobile-hidden]="dashboardPanel() !== 'Nutrition'">
+        <h2>Nutrition targets</h2>
+        <div class="macro-list">
+          @for (k of macros.slice(1); track k) {
+            <div>
+              <div class="between">
+                <b>{{ title(k) }}</b
+                ><span
+                  >{{ fmt(total.n[k]) }}{{ total.partial(k) && total.n[k] != null ? '*' : '' }} /
+                  {{ fmt(goal()[k]) }} g</span
+                >
+              </div>
+              <progress
+                [attr.aria-label]="title(k)"
+                [value]="total.n[k] || 0"
+                [max]="goal()[k]"
+              ></progress>
+            </div>
+          }
+        </div>
+        <small>— Unavailable · * Incomplete nutrient totals</small
+        ><button (click)="go(6)">Edit nutrition targets</button>
+        <details>
+          <summary>Vitamin and mineral targets</summary>
+          @for (k of keys(goal()).slice(5); track k) {
+            <div class="between">
+              {{ title(k)
+              }}<span>{{ fmt(total.n[k]) }} / {{ fmt(goal()[k]) }} {{ def(k)[1] }}</span>
+            </div>
+            <progress
+              [attr.aria-label]="title(k)"
+              [value]="total.n[k] || 0"
+              [max]="goal()[k]"
+            ></progress>
+          }
+        </details>
+      </section>
+      <section class="dash-trend" [class.mobile-hidden]="dashboardPanel() !== 'Trends'">
+        <h2>Weekly progress</h2>
+        <small>Last 7 days · percentage of daily goal</small>
+        <div class="chart-legend"><span>● Calories</span><span>● Water</span></div>
+        <div class="week-chart">
+          @for (day of chronologicalDays(); track day.key) {
+            <button
+              class="day-column"
+              [class.selected-day]="date() === day.key"
+              (click)="selectDay(day.key)"
+              [attr.aria-label]="
+                day.key + ', calories ' + fmt(day.calories) + ', water ' + day.water + ' ml'
+              "
+            >
+              <span class="bar-pair"
+                ><span class="cal-bar" [style.height.%]="percent(day.calories, d.target)"></span
+                ><span
+                  class="water-bar"
+                  [style.height.%]="percent(day.water, d.waterGoal)"
+                ></span></span
+              ><small>{{ day.key.slice(5) }}</small>
+            </button>
+          }
+        </div>
+        <details>
+          <summary>Daily values</summary>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>kcal</th>
+                  <th>Water ml</th>
+                  <th>Steps</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (day of days(); track day.key) {
+                  <tr>
+                    <td>
+                      <button (click)="selectDay(day.key)">{{ day.key }}</button>
+                    </td>
+                    <td>
+                      {{ fmt(day.calories) }}{{ day.partial && day.calories != null ? '*' : '' }}
+                    </td>
+                    <td>{{ day.water }}</td>
+                    <td>{{ day.steps ?? '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+      <section class="dash-water" [class.mobile-hidden]="dashboardPanel() !== 'Water'">
+        <h2>Hydration</h2>
+        <p>{{ d.water[date()] || 0 }} / {{ d.waterGoal }} ml</p>
+        <progress
+          aria-label="Water goal"
+          [value]="d.water[date()] || 0"
+          [max]="d.waterGoal"
+        ></progress>
+        <div class="row">
+          @for (amount of [150, 250, 500]; track amount) {
+            <button (click)="adjustWater(amount)">+ {{ amount }} ml</button>
+          }
+          <button (click)="adjustWater(-250)" [disabled]="!(d.water[date()] > 0)">
+            Remove 250 ml
+          </button>
+        </div>
+        <label
+          >Custom water (ml)<input type="number" min="1" max="10000" [(ngModel)]="water"
+        /></label>
+        <button [disabled]="!valid(water) || water > 10000" (click)="drink()">
+          Add water (ml)
+        </button>
+        <label
+          >Personal water goal (ml)<input
+            type="number"
+            min="1"
+            max="10000"
+            [ngModel]="d.waterGoal"
+            (ngModelChange)="valid($event) && $event <= 10000 && save({ waterGoal: $event })"
+        /></label>
+      </section>
+      <section class="dash-activity" [class.mobile-hidden]="dashboardPanel() !== 'Activity'">
+        <h2>Activity</h2>
+        <p>
+          Steps: {{ d.steps[date()] ?? '—' }} · Saved heart rate: {{ d.pulse[date()] ?? '—' }} bpm
+        </p>
+        <label
+          >Daily steps (from your watch or phone)<input type="number" min="0" [(ngModel)]="steps"
+        /></label>
+        <button (click)="setSteps()">Save steps</button>
+        <h2>Smart device</h2>
+        <p>{{ wearable.status() }} · {{ wearable.bpm() ?? '—' }} bpm</p>
+        <div class="row">
+          <button [disabled]="!wearable.supported || wearable.busy()" (click)="wearable.connect()">
+            Connect Bluetooth watch</button
+          ><button [disabled]="wearable.busy()" (click)="wearable.disconnect()">Disconnect</button
+          ><button [disabled]="wearable.bpm() === null" (click)="savePulse()">
+            Save current heart rate today
+          </button>
+        </div>
+        <small
+          >Requires a browser with Web Bluetooth and a device broadcasting the standard heart rate
+          service. Steps can be entered manually.</small
+        >
+      </section>
+      <section class="dash-meals" [class.mobile-hidden]="dashboardPanel() !== 'Meals'">
+        <div class="between">
+          <h2>Meal diary</h2>
+          <button (click)="go(3)">Log meal</button>
+        </div>
+        @for (slotName of mealSlots; track slotName) {
+          <div class="meal-group">
+            <div class="between">
+              <b>{{ slotName }}</b
+              ><small>{{ mealCount(slotName) }} entries</small>
+            </div>
+            @for (m of logs(); track m) {
+              @if (m.slot === slotName) {
+                <div class="entry">
+                  <b>{{ m.name }}</b
+                  ><small>{{ m.items.length }} foods · {{ fmt(mealCalories(m)) }} kcal</small>
+                  <div class="row">
+                    <button (click)="load(m)">Load</button
+                    ><button (click)="discard(m, 'logs')">Remove</button>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        }
+      </section>
+    }
+    @if (tracking() && p !== 2) {
+      <section>
+        <label
+          >{{ p === 7 ? 'Report ending' : 'Tracking date' }}<input type="date" [(ngModel)]="date"
+        /></label>
+        @if (p === 7) {
+          <label
+            >Period<select [(ngModel)]="period">
+              <option [ngValue]="1">Daily</option>
+              <option [ngValue]="7">Last 7 days</option>
+              <option [ngValue]="30">Last 30 days</option>
+            </select></label
+          >
+        }
+        @if (p === 3) {
+          <label
+            >Meal time<select [(ngModel)]="slot">
+              @for (
+                x of ['Breakfast', 'Morning snacks', 'Lunch', 'Evening snacks', 'Dinner', 'Other'];
+                track x
+              ) {
+                <option>{{ x }}</option>
+              }
+            </select></label
+          >
+          <button
+            class="cta"
+            [disabled]="!date() || !items().length || editing() >= 0"
+            (click)="log()"
+          >
+            Log current meal · {{ items().length }} foods</button
+          ><small>Logs all ingredients in the current workspace.</small>
+        }
+        <h2>Logged meals</h2>
+        @for (m of logs(); track m) {
+          <div class="entry">
+            {{ m.date }} · {{ m.slot }} · {{ m.name }} · {{ m.items.length }} foods
+            <div class="row">
+              <button (click)="load(m)">Load</button
+              ><button (click)="discard(m, 'logs')">Remove</button>
+            </div>
+          </div>
+        } @empty {
+          <p>No meals logged in this period.</p>
+        }
+      </section>
+    }
+    @if (p === 4) {
+      <section class="full">
+        <h2>Compare your meal items</h2>
+        <select aria-label="Comparison basis" [(ngModel)]="compare">
+          <option>100 g</option>
+          <option>100 kcal</option>
+          <option>Entered portions</option>
+        </select>
+        @if (items().length < 2) {
+          <p>Add at least two foods in Food calculator.</p>
+        } @else {
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nutrient</th>
+                  @for (x of items(); track $index) {
+                    <th>{{ label(x.food) }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Edible g</td>
+                  @for (col of columns(); track $index) {
+                    <td>{{ fmt(col?.weight) }}</td>
+                  }
+                </tr>
+                <tr>
+                  <td>{{ d.currency }}</td>
+                  @for (col of columns(); track $index) {
+                    <td>{{ fmt(col?.cost) }}</td>
+                  }
+                </tr>
+                @for (k of comparisonKeys(); track k) {
+                  <tr>
+                    <td>{{ title(k) }} ({{ def(k)[1] }})</td>
+                    @for (col of columns(); track $index) {
+                      <td>
+                        {{ fmt(col?.n?.[k]) }}
+                        @if (col?.n?.[k] != null) {
+                          <progress
+                            [attr.aria-label]="title(k)"
+                            [value]="col!.n[k]"
+                            [max]="maximum(k)"
+                          ></progress>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+    @if (p === 5) {
+      <section>
+        <h2>{{ customId ? 'Edit' : 'Add' }} a label</h2>
+        <details>
+          <summary>Barcode · local labels</summary>
+          <label
+            >Package digits<input inputmode="numeric" [(ngModel)]="barcode" maxlength="14" /></label
+          ><button (click)="lookup()">Find saved label</button>
+          @if (barcodeSupported) {
+            <label
+              >Scan a package photo<input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                #photo
+                (change)="scan(photo)"
+            /></label>
+          }
+          <small>{{ scanMessage }}</small>
+        </details>
+        <label>Food name<input [(ngModel)]="customName" maxlength="120" /></label
+        ><label>Tamil name & aliases<input [(ngModel)]="aliases" /></label>
+        <label
+          >Preparation<select [(ngModel)]="prep">
+            @for (x of preparations; track x) {
+              <option>{{ x }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Label per<select [(ngModel)]="base" (ngModelChange)="baseWeight = 0">
+            <option>100 g</option>
+            <option>100 ml</option>
+            <option>serving</option>
+            <option>package</option>
+          </select></label
+        >
+        @if (base !== '100 g') {
+          <label
+            >Measured grams per {{ base }}<input type="number" [(ngModel)]="baseWeight"
+          /></label>
+        }
+        <p>Leave unknown values blank. Edits use normalized values per 100 g.</p>
+        @for (k of macros; track k) {
+          <label
+            >{{ title(k) }} ({{ def(k)[1] }})<input type="number" [(ngModel)]="custom[k]"
+          /></label>
+        }
+        @for (g of keys(groups()); track g) {
+          <details>
+            <summary>{{ g }}</summary>
+            @for (k of groups()[g]; track k) {
+              <label
+                >{{ title(k) }} ({{ def(k)[1] }})<input type="number" [(ngModel)]="custom[k]"
+              /></label>
+            }
+          </details>
+        }
+        <button class="cta" (click)="saveCustom()">Save label</button
+        ><button (click)="editCustom()">Clear</button>
+      </section>
+      <section>
+        <h2>My labels</h2>
+        @for (f of d.custom; track f.id) {
+          <p>{{ f.name }}</p>
+          <button (click)="editCustom(f)">Edit</button
+          ><button (click)="deleteCustom(f)">Delete</button>
+        }
+        <p>
+          Browse {{ c.foods.length }} USDA SR Legacy & FNDDS foods in Food calculator. Imported
+          {{ c.date }}. User labels are unverified. Saved meals keep their original values.
+        </p>
+      </section>
+    }
+    @if (p === 6) {
+      <section>
+        <h2>Adult energy estimate</h2>
+        <label>Age (19–78)<input type="number" [(ngModel)]="age" /></label
+        ><label>Height (cm)<input type="number" [(ngModel)]="cm" /></label
+        ><label>Weight (kg)<input type="number" [(ngModel)]="kg" /></label>
+        <label
+          >Formula sex<select [(ngModel)]="sex">
+            <option [ngValue]="-161">Female</option>
+            <option [ngValue]="5">Male</option>
+          </select></label
+        >
+        <label
+          >Activity<select [(ngModel)]="activity">
+            <option [ngValue]="1.2">Sedentary</option>
+            <option [ngValue]="1.375">Light</option>
+            <option [ngValue]="1.55">Moderate</option>
+            <option [ngValue]="1.725">High</option>
+          </select></label
+        >
+        <label
+          >Goal<select [(ngModel)]="aim">
+            <option [ngValue]="0">Maintain</option>
+            <option [ngValue]="-0.1">Weight loss</option>
+            <option [ngValue]="0.1">Weight gain</option>
+            <option [ngValue]="0.05">Muscle gain</option>
+          </select></label
+        >
+      </section>
+      <section>
+        @if (human; as h) {
+          <h2>{{ h.kcal }} kcal / day</h2>
+          <p>BMI {{ fmt(h.bmi) }} · BMR {{ fmt(h.bmr) }} kcal · TDEE {{ fmt(h.tdee) }} kcal</p>
+          <p>
+            Example split · Protein {{ fmt(h.protein) }} g · Carbs {{ fmt(h.carbs) }} g · Fat
+            {{ fmt(h.fat) }} g · Fiber {{ fmt(h.fiber) }} g
+          </p>
+          <button class="cta" (click)="applyTarget()">Use daily targets</button>
+        } @else {
+          <p>Check adult measurements. Estimates outside the supported range are hidden.</p>
+        }
+        <p>
+          Mifflin–St Jeor with an approximate activity multiplier and a goal adjustment of up to
+          10%. Illustrative estimates for healthy adults only. Seek individual advice for pregnancy,
+          illness or weight changes.
+        </p>
+      </section>
+    }
+    @if (p === 8) {
+      <section>
+        <h2>Preferences</h2>
+        <label
+          >Theme<select [ngModel]="store.theme()" (ngModelChange)="store.setTheme($event)">
+            <option>system</option>
+            <option>light</option>
+            <option>dark</option>
+          </select></label
+        >
+        <label
+          >Navigation language<select
+            [ngModel]="store.language()"
+            (ngModelChange)="store.setLanguage($event)"
+          >
+            <option value="en">English</option>
+            <option value="ta">தமிழ்</option>
+          </select></label
+        >
+        <label
+          >Currency<select [ngModel]="d.currency" (ngModelChange)="save({ currency: $event })">
+            <option>INR</option>
+            <option>USD</option>
+            <option>EUR</option>
+            <option>GBP</option>
+          </select></label
+        ><small>Changes the label only. No exchange conversion.</small>
+      </section>
+      <section>
+        <h2>On this device</h2>
+        <p>
+          Saved foods, meals, logs and targets stay in this browser. Clearing site data removes
+          them. Export reports before changing devices.
+        </p>
+        <a routerLink="/basic">Open classic calculator →</a>
+      </section>
+    }
+    @if (p <= 3 || p === 7) {
+      <section
+        class="summary"
+        [class.mobile-hidden]="
+          p === 2 ? dashboardPanel() !== 'Nutrition' : p <= 1 ? foodPanel() !== 'Nutrition' : false
+        "
+      >
+        @if (p === 0) {
+          <div class="row">
+            <button [class.active]="view() === 'food'" (click)="view.set('food')">
+              Selected food</button
+            ><button [class.active]="view() === 'meal'" (click)="view.set('meal')">
+              Meal total
+            </button>
+          </div>
+        }
+        <h2>
+          {{
+            p === 1
+              ? basis()
+              : tracking()
+                ? 'Logged nutrition'
+                : view() === 'food'
+                  ? 'Food nutrition'
+                  : 'Meal nutrition'
+          }}
+        </h2>
+        <div class="hero">
+          <div>
+            <small
+              >{{ fmt(p === 1 && valid(yieldG()) ? yieldG() * factor() : total.weight) }} g
+              {{ p === 1 && valid(yieldG()) ? 'cooked' : 'edible' }}</small
+            ><strong
+              >{{ fmt(total.n[1008])
+              }}{{ total.partial('1008') && total.n[1008] != null ? '*' : '' }}</strong
+            >
+            kcal
+          </div>
+          <div
+            class="ring"
+            [style.background]="ring()"
+            title="Approximate energy share from protein, carbs and fat"
+          ></div>
+        </div>
+        <div class="stats">
+          @for (k of macros.slice(1); track k) {
+            <div>
+              <small>{{ title(k) }}</small
+              ><b
+                >{{ fmt(total.n[k]) }}{{ total.n[k] != null ? ' g' : ''
+                }}{{ total.partial(k) && total.n[k] != null ? '*' : '' }}</b
+              >
+            </div>
+          }
+        </div>
+        <small>— Unavailable &nbsp; * Incomplete total</small>
+        @if (total.cost != null) {
+          <p>{{ d.currency }} {{ fmt(total.cost) }} {{ total.partialCost ? '(partial)' : '' }}</p>
+          @if (!total.partialCost) {
+            @if (!total.partial('1003') && valid(total.n[1003])) {
+              <small>{{ fmt((total.cost * 10) / total.n[1003]) }} / 10 g protein</small>
+            }
+            @if (!total.partial('1008') && valid(total.n[1008])) {
+              <small>{{ fmt((total.cost * 100) / total.n[1008]) }} / 100 kcal</small>
+            }
+          }
+        }
+        @for (g of keys(groups()); track g) {
+          <details>
+            <summary>{{ g }}</summary>
+            @for (k of groups()[g]; track k) {
+              <div class="between">
+                {{ title(k) }}
+                <b
+                  >{{ fmt(total.n[k]) }} {{ def(k)[1]
+                  }}{{ total.partial(k) && total.n[k] != null ? '*' : '' }}</b
+                >
+              </div>
+            }
+          </details>
+        }
+        @if (shown().length && valid(factor())) {
+          <div class="row">
+            <button (click)="copy()">Copy</button
+            ><button (click)="download(exportRows(), false)">CSV</button
+            ><button (click)="download(exportRows(), true)">Excel</button
+            ><button (click)="print()">Print / PDF</button>
+          </div>
+        }
+      </section>
+    }
+  </div>
+  <div class="print">
+    @for (row of printed(); track $index) {
+      <div>{{ row.join(' · ') }}</div>
+    }
+  </div>
+} @else if (!error()) {
+  <p>Opening food library…</p>
+}

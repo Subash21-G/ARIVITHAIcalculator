@@ -8,7 +8,8 @@ import { HelpComponent } from './features/help/help';
 import { AboutComponent } from './features/about/about';
 import { PrivacyComponent } from './features/privacy/privacy';
 export const routes: Routes = [
-  {path:'',component:BasicComponent,title:'Basic calculator | ARIVITHAI'},
+  {path:'',loadComponent:()=>import('./nutrition/desk').then(m=>m.Desk),title:'Nutrition | ARIVITHAI'},
+  {path:'basic',component:BasicComponent,title:'Basic calculator | ARIVITHAI'},
   {path:'gst',component:GstComponent,title:'GST calculator | ARIVITHAI'},
   {path:'discount',component:DiscountComponent,title:'Discount calculator | ARIVITHAI'},
   {path:'history',component:HistoryComponent,title:'History | ARIVITHAI'},
